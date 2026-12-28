@@ -7,6 +7,11 @@ on:
   schedule:
     - cron: "23 */3 * * *"
   workflow_dispatch:
+    inputs:
+      first_publish:
+        description: "First publish only: start the Flatpak remote empty if the live site can't be reached"
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -74,6 +79,7 @@ jobs:
         env:
           FLATPAK_GPG_KEY: ${{ secrets.FLATPAK_GPG_KEY }}
           GPG_KEY_ID: ${{ vars.FLATPAK_GPG_KEY_ID }}
+          FIRST_PUBLISH: ${{ inputs.first_publish && '1' || '' }}
         run: |
           export GPG_HOMEDIR="$RUNNER_TEMP/gnupg"
           install -d -m 700 "$GPG_HOMEDIR"

@@ -33,7 +33,13 @@ case "$status" in
     ostree remote delete --repo="$repo" live
     ;;
   404) echo "No live remote yet; starting a new one." ;;
-  *) echo "Live remote answered $status; refusing to rebuild it from empty." >&2; exit 1 ;;
+  *)
+    # The very first publish has no site and so no HTTPS certificate yet; only an explicit,
+    # hand-started FIRST_PUBLISH=1 run may start empty then.
+    if [[ "${FIRST_PUBLISH:-}" != 1 ]]; then
+      echo "Live remote answered $status; refusing to rebuild it from empty." >&2; exit 1
+    fi
+    echo "Live remote answered $status; FIRST_PUBLISH=1, starting a new one." ;;
 esac
 
 content_checksum() {
