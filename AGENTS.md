@@ -18,7 +18,8 @@
   check to trust-on-first-use.
 - Never publish drafts or pre-releases.
 - The Flatpak remote is rebuilt on top of a mirror of the live one; a run that cannot read the
-  live remote must fail, not start empty.
+  live remote must fail, not start empty. Only a hand-started run with the `first_publish`
+  input (before the site and its certificate exist) may start empty.
 - Keys live only in the `publish` environment and the owner's offline backup. Rotating either key
   breaks every installed client.
 - Hosting: GitHub Pages with the custom domain `apps.krotri.com` (DNS CNAME to

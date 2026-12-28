@@ -36,7 +36,9 @@ to `main`:
 2. `fdroid update` builds and signs the F-Droid indexes (v0, v1 and v2).
 3. `scripts/krotri_apps.py fetch-linux` downloads the latest release's bundles.
 4. `scripts/flatpak-publish.sh` mirrors the live remote, re-signs only bundles whose content
-   changed, and regenerates the summary, appstream and static deltas.
+   changed, and regenerates the summary, appstream and static deltas. If the live remote can't
+   be read, the run fails instead of starting empty; the very first publish (no site, so no
+   HTTPS certificate yet) is started by hand with **Run workflow → first_publish**.
 5. The landing page is rendered and the site is deployed to Pages.
 
 Drafts and pre-releases are never published.
