@@ -1,0 +1,110 @@
+name: Publish
+
+# Rebuilds https://apps.krotri.com: the F-Droid repository (also used by Obtainium) and the Flatpak
+# remote, from the apps' published GitHub releases. Runs on a schedule so new app releases show up
+# within a few hours without any token in the app repositories.
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions: {}
+
+# One publish at a time, never cancelled half-way.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    # Holds the signing secrets; restricted to the main branch.
+    environment: publish
+    permissions:
+      contents: read
+    timeout-minutes: 60
+    env:
+      BASE_URL: https://apps.krotri.com
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install tools
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends flatpak ostree jq
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q --require-hashes -r requirements.txt
+          echo "$RUNNER_TEMP/venv/bin" >>"$GITHUB_PATH"
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          echo "APKSIGNER=$apksigner" >>"$GITHUB_ENV"
+
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests
+
+      - name: Fetch Android releases
+        run: python3 scripts/krotri_apps.py fetch-android fdroid
+
+      - name: Build F-Droid repository
+        working-directory: fdroid
+        env:
+          FDROID_KEYSTORE_B64: ${{ secrets.FDROID_KEYSTORE_B64 }}
+          FDROID_KEYSTORE_PASS: ${{ secrets.FDROID_KEYSTORE_PASS }}
+        run: |
+          umask 077
+          base64 -d <<<"$FDROID_KEYSTORE_B64" >"$RUNNER_TEMP/fdroid.p12"
+          ../scripts/fdroid-config.sh "$RUNNER_TEMP/fdroid.p12" >config.yml
+          # repo_icon is read from the working directory and copied into repo/icons/.
+          cp ../assets/icon.png krotri.png
+          fdroid update --pretty --use-date-from-apk
+          keytool -list -v -storetype PKCS12 -keystore "$RUNNER_TEMP/fdroid.p12" \
+            -storepass:env FDROID_KEYSTORE_PASS -alias krotri-apps \
+            | awk '/SHA256:/{gsub(":","",$2); print $2; exit}' >"$RUNNER_TEMP/fingerprint"
+          test -s "$RUNNER_TEMP/fingerprint"
+          rm -f "$RUNNER_TEMP/fdroid.p12" config.yml
+
+      - name: Fetch Linux releases
+        run: python3 scripts/krotri_apps.py fetch-linux "$RUNNER_TEMP/bundles"
+
+      - name: Build Flatpak remote
+        env:
+          FLATPAK_GPG_KEY: ${{ secrets.FLATPAK_GPG_KEY }}
+          GPG_KEY_ID: ${{ vars.FLATPAK_GPG_KEY_ID }}
+        run: |
+          export GPG_HOMEDIR="$RUNNER_TEMP/gnupg"
+          install -d -m 700 "$GPG_HOMEDIR"
+          gpg --homedir "$GPG_HOMEDIR" --batch --import <<<"$FLATPAK_GPG_KEY"
+          scripts/flatpak-publish.sh "$RUNNER_TEMP/bundles" site/flatpak
+          rm -rf "$GPG_HOMEDIR" site/flatpak/key.gpg
+
+      - name: Assemble site
+        run: |
+          mkdir -p site/fdroid
+          mv fdroid/repo site/fdroid/repo
+          python3 scripts/krotri_apps.py render-site \
+            --fdroid-index site/fdroid/repo/index-v2.json \
+            --fingerprint "$(cat "$RUNNER_TEMP/fingerprint")" \
+            --flatpaks site/flatpak/apps.json --out site/index.html
+          cp assets/icon.png site/icon.png
+          du -sh site
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

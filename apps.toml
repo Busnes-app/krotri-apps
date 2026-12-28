@@ -1,0 +1,59 @@
+# Apps published at https://apps.krotri.com.
+#
+# Android: the Krotri F-Droid build (Google-free, our own signing key) from each app's GitHub
+# releases. `asset` is a regex matched against release asset names. `signer` pins the APK signing
+# certificate (SHA-256, as printed by `apksigner verify --print-certs`) and `id` the package name;
+# both are checked on every APK. An app without them is skipped and listed in the run summary: pin
+# both after checking its first release by hand (`apksigner verify --print-certs`,
+# `aapt2 dump packagename`). `name` is the display name in F-Droid and Obtainium.
+#
+# Linux: Flatpak bundles from each app's GitHub releases, re-signed into one remote. `asset` is a
+# regex; every matching bundle (one per architecture) is imported.
+
+[site]
+base_url = "https://apps.krotri.com"
+keep_releases = 3
+
+[[android]]
+name = "Krotri Mail"
+repo = "Busnes-app/KyPost-for-Android"
+asset = '^krotri-fdroid-v[0-9.]+\.apk$'
+id = "org.kysecurity.mail.krotri.fdroid"
+signer = "6f78411156058c1d27d5160699b73c0f45de266282383d8ca4361592e03a6c8e"
+
+[[android]]
+name = "Krotri Auth"
+repo = "Busnes-app/kyauth-android"
+asset = '^krotri-auth-v[0-9.]+-fdroid\.apk$'
+id = "org.kysecurity.authenticator"
+signer = "52f61684029401fcb0137b334ad41907f83948fa1ec1377834f3b4291765fd7b"
+
+[[android]]
+name = "Krotri Drive"
+repo = "Busnes-app/KyDrive-for-Android"
+asset = '^krotri-drive-v[0-9.]+-fdroid\.apk$'
+
+[[android]]
+name = "Krotri Notes"
+repo = "Busnes-app/KyNotes-for-Android"
+asset = '^krotri-notes-v[0-9.]+-fdroid\.apk$'
+
+[[android]]
+name = "Krotri Calendar"
+repo = "Busnes-app/KyCalendar-for-Android"
+asset = '^krotri-calendar-v[0-9.]+-fdroid\.apk$'
+
+[[android]]
+name = "Krotri Chat"
+repo = "Busnes-app/KyMessages-for-Android"
+asset = '^krotri-chat-v[0-9.]+-krotri-fdroid\.apk$'
+
+[[linux]]
+name = "KyPost"
+repo = "Busnes-app/KyPost-for-Linux"
+asset = '^kypost-(x86_64|aarch64)\.flatpak$'
+
+[[linux]]
+name = "KyDrive"
+repo = "Busnes-app/kydrive-desktop"
+asset = '^KyDrive-linux\.flatpak$'
